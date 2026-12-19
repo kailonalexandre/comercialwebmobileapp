@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProductCard, ProductCatalog } from '@/features/catalog/product-catalog';
 import type { Product } from '@/features/catalog/products-api';
@@ -9,6 +9,7 @@ import { fetchCustomers } from '@/features/customers/customers-api';
 import { CustomerRow, NewCustomerButton } from '@/features/customers/customers-screen';
 import { inActiveBusiness, useQuickCustomerQueue } from '@/features/customers/quick-customer-queue';
 import { addItem, estimateCents, MAX_ITEMS, MAX_QUANTITY, newestFirst, removeItem, setQuantity } from '@/features/presale/draft-model';
+import { QuantityInput } from '@/features/presale/quantity-stepper';
 import { useTargetDraft } from '@/features/presale/target-draft';
 import { suggestedTable } from '@/features/pricing/price-table-model';
 import { usePriceTables } from '@/features/pricing/price-tables';
@@ -35,16 +36,18 @@ export function PickProductScreen() {
   const total = estimateCents(items, draft.saleDiscount);
   const units = items.reduce((n, i) => n + i.quantity, 0);
 
-  function changeQuantity(product: Product, delta: 1 | -1) {
+  // Quantidade final do produto no carrinho: 0 tira, acima de 0 põe ou troca.
+  function putQuantity(product: Product, next: (current: number) => number) {
     setItems((current) => {
       const item = current.find((i) => i.productId === product.id);
-      const next = Math.max(0, Math.min(MAX_QUANTITY, Math.round(((item?.quantity ?? 0) + delta) * 1000) / 1000));
-      if (item) return next > 0 ? setQuantity(current, product.id, next) : removeItem(current, product.id);
-      return product.priceCents === null || next === 0
+      const q = Math.max(0, Math.min(MAX_QUANTITY, Math.round(next(item?.quantity ?? 0) * 1000) / 1000));
+      if (item) return q > 0 ? setQuantity(current, product.id, q) : removeItem(current, product.id);
+      return product.priceCents === null || q === 0
         ? current
-        : addItem(current, { productId: product.id, name: product.name, unitPriceCents: product.priceCents }, next);
+        : addItem(current, { productId: product.id, name: product.name, unitPriceCents: product.priceCents }, q);
     });
   }
+  const changeQuantity = (product: Product, delta: 1 | -1) => putQuantity(product, (q) => q + delta);
 
   function finish() {
     if (phase.name === 'editing') setDraft((d) => ({ ...d, items }));
@@ -66,7 +69,8 @@ export function PickProductScreen() {
                   onPress={() => changeQuantity(product, -1)} style={[styles.step, quantity === 0 && styles.disabled]}>
                   <Icon name="remove" size={22} color={colors.primary} />
                 </Pressable>
-                <Text variant="label" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65} style={styles.quantityValue} accessibilityLabel={`Quantidade de ${product.name}: ${quantityLabel.format(quantity)}`}>{quantityLabel.format(quantity)}</Text>
+                <QuantityInput name={product.name} value={quantity} integer={mode === 'pdv'} disabled={product.priceCents == null}
+                  onChange={(q) => putQuantity(product, () => q)} />
                 <Pressable accessibilityRole="button" accessibilityLabel={`Aumentar quantidade de ${product.name}`}
                   disabled={quantity >= MAX_QUANTITY || (quantity === 0 && (items.length >= MAX_ITEMS || product.priceCents == null))}
                   onPress={() => changeQuantity(product, 1)}
@@ -91,6 +95,8 @@ export function PickProductScreen() {
         }
       />
       <Modal visible={showCart} onRequestClose={() => setShowCart(false)} animationType="slide" statusBarTranslucent navigationBarTranslucent>
+        {/* Modal é outra janela no iOS: sem provider próprio o topo fica sob a barra de status. */}
+        <SafeAreaProvider>
         <SafeAreaView edges={['top']} style={styles.root}>
           <OrderHeader title="Carrinho" onBack={() => setShowCart(false)} />
           <ScrollView contentContainerStyle={styles.cartContents}>
@@ -115,6 +121,7 @@ export function PickProductScreen() {
             <Button label="Concluir" icon="checkmark" onPress={finish} />
           </OrderFooter>
         </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </>
   );
@@ -165,7 +172,6 @@ const useStyles = makeStyles((colors) => ({
   root: { flex: 1, backgroundColor: colors.page },
   quantity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   listQuantity: { width: 144 },
-  quantityValue: { flex: 1, textAlign: 'center' },
   step: { width: 44, height: 44, borderRadius: radius.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
   plus: { backgroundColor: colors.primary },
   disabled: { opacity: 0.35 },

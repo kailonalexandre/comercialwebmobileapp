@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { ProductImage, ProductStockLabel } from '@/features/catalog/product-catalog';
 import { fetchProduct, fetchProductStock, type ProductDetail } from '@/features/catalog/products-api';
@@ -72,10 +72,13 @@ export function ProductDetailScreen() {
             )}
           </ScrollView>
           <Modal visible={expanded} onRequestClose={() => setExpanded(false)} animationType="fade" statusBarTranslucent navigationBarTranslucent>
+            {/* Modal é outra janela no iOS: sem provider próprio o topo fica sob a barra de status. */}
+            <SafeAreaProvider>
             <SafeAreaView edges={['top', 'bottom']} style={styles.root}>
               <OrderHeader title="Foto do produto" onBack={() => setExpanded(false)} />
               <View style={styles.expanded}><ProductImage uri={product.imageUrl} size={64} /></View>
             </SafeAreaView>
+            </SafeAreaProvider>
           </Modal>
         </>
       )}

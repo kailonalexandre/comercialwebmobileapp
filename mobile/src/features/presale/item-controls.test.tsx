@@ -4,7 +4,8 @@ import { useState, type ReactNode } from 'react';
 import { DiscountField } from '@/features/presale/discount-field';
 import type { Discount } from '@/features/presale/draft-model';
 import { ItemPrice } from '@/features/presale/item-price';
-import { QuantityStepper } from '@/features/presale/quantity-stepper';
+import { QuantityInput, QuantityStepper } from '@/features/presale/quantity-stepper';
+import { Text } from 'react-native';
 import { ThemeProvider } from '@/shared/theme/theme-context';
 
 jest.mock('expo-secure-store', () => ({
@@ -118,4 +119,24 @@ test('com pdv.change-price altera o valor unitário e mostra o da tabela', async
   expect(screen.getByText(/tabela R\$\s49,90/)).toBeTruthy();
   await fireEvent.press(screen.getByLabelText('Voltar ao preço da tabela de Camiseta'));
   expect(onChange).toHaveBeenLastCalledWith(undefined);
+});
+
+function Inline({ start = 0 }: { start?: number }) {
+  const [q, setQ] = useState(start);
+  return <><QuantityInput name="Meia" value={q} onChange={setQ} integer={false} disabled={false} /><Text>{`carrinho:${q}`}</Text></>;
+}
+
+test('busca de produtos: quantidade digitada vale; apagar ou 0 tira do carrinho', async () => {
+  await render(wrap(<Inline />));
+  const field = screen.getByLabelText('Quantidade de Meia');
+  expect(field.props.value).toBe('0,00');
+  await fireEvent(field, 'focus');
+  await fireEvent.changeText(field, '12,5');
+  expect(screen.getByText('carrinho:12.5')).toBeTruthy();
+  await fireEvent.changeText(field, '');
+  expect(screen.getByText('carrinho:0')).toBeTruthy();
+  await fireEvent.changeText(field, '3');
+  await fireEvent.changeText(field, 'abc');
+  await fireEvent(field, 'blur');
+  expect(screen.getByLabelText('Quantidade de Meia').props.value).toBe('3,00');
 });

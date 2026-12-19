@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { BAG_PAYMENT_METHODS, fetchBag, finalizeBag } from '@/features/conditional/bag-api';
+import { fetchPaymentMethods } from '@/features/pdv/pdv-api';
 import { canFinalize, soldCents, validMoveQuantity, withQueued, type Bag, type BagItem } from '@/features/conditional/bag-model';
 import { discardMove, queueMove, retryMove, syncBagMoves, useBagQueue } from '@/features/conditional/bag-queue';
 import { formatQuantity } from '@/features/sales/sales-model';
@@ -79,6 +80,21 @@ export function BagDetailScreen() {
   }, [mine.length, conditionalId]);
 
   const [method, setMethod] = useState('cash');
+  // Formas ativas da empresa, as mesmas do PDV; sem acesso ao PDV ou sem rede, fica a lista fixa (o servidor confere ao finalizar).
+  const [methods, setMethods] = useState(BAG_PAYMENT_METHODS);
+  useEffect(() => {
+    let active = true;
+    fetchPaymentMethods()
+      .then((list) => {
+        if (!active || list.length === 0) return;
+        setMethods(list.map((m) => ({ key: m.code, label: m.name })));
+        setMethod((current) => (list.some((m) => m.code === current) ? current : (list[0]?.code ?? current)));
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const [closing, setClosing] = useState(false);
   const [closeError, setCloseError] = useState<string | null>(null);
   const [closed, setClosed] = useState<Bag | null>(null);
@@ -140,7 +156,7 @@ export function BagDetailScreen() {
             <View style={styles.card}>
               <Text variant="heading">Finalizar</Text>
               <Text color="textMuted">Total a receber: {formatCents(bag.totalCents)}</Text>
-              {bag.totalCents > 0 && <ChipRow options={BAG_PAYMENT_METHODS} selected={method} onSelect={setMethod} />}
+              {bag.totalCents > 0 && <ChipRow options={methods} selected={method} onSelect={setMethod} />}
               {closeError && <Text color="danger" accessibilityLiveRegion="polite">{closeError}</Text>}
               <Button label={bag.totalCents > 0 ? 'Receber e finalizar' : 'Finalizar'} loading={closing} onPress={() => void finalize(bag)} />
             </View>
