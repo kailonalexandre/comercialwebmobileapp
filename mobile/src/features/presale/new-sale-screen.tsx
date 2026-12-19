@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { DraftEditor } from '@/features/presale/draft-editor';
 import { canSend, estimateCents, newestFirst } from '@/features/presale/draft-model';
@@ -54,7 +54,7 @@ export function NewSaleScreen() {
               router.dismissTo('/vendas');
             }}
           />
-          <Button label="Novo pedido" variant="outline" onPress={reset} />
+          <Button label="Nova pré-venda" variant="outline" onPress={reset} />
         </View>
       </SafeAreaView>
     );
@@ -70,7 +70,7 @@ export function NewSaleScreen() {
           <Text variant="title">Pré-venda guardada</Text>
           <Text color="textMuted">Sem confirmação do servidor. A pré-venda está guardada neste aparelho e será enviada sozinha quando a conexão voltar, sem duplicar.</Text>
           <Text variant="caption" color="textMuted">Acompanhe em Vendas, em “Aguardando sincronização”.</Text>
-          <Button label="Novo pedido" onPress={reset} />
+          <Button label="Nova pré-venda" onPress={reset} />
           <Button
             label="Ver vendas"
             variant="outline"
@@ -86,7 +86,7 @@ export function NewSaleScreen() {
 
   return (
     <SafeAreaView edges={['top']} style={styles.root}>
-      <OrderHeader title="Novo pedido" onBack={() => router.back()} />
+      <OrderHeader title="Nova pré-venda" onBack={() => router.back()} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <DraftEditor store={store} mode="presale" locked={locked}
@@ -122,13 +122,15 @@ export function NewSaleScreen() {
           <Text variant="caption" color="textMuted">Total</Text>
           <Text variant="total" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{total}</Text>
         </View>
-        <Button label="Revisar pedido" trailingIcon="arrow-forward" disabled={!canSend(draft) || locked}
+        <Button label="Revisar pré-venda" trailingIcon="arrow-forward" disabled={!canSend(draft) || locked}
           onPress={() => { Keyboard.dismiss(); setReview(true); }} />
       </OrderFooter>
 
       <Modal visible={review} onRequestClose={() => { if (!locked) setReview(false); }} animationType="slide" statusBarTranslucent navigationBarTranslucent>
+        {/* Modal é outra janela no iOS: sem provider próprio o topo fica sob a barra de status. */}
+        <SafeAreaProvider>
         <SafeAreaView edges={['top']} style={styles.root}>
-          <OrderHeader title="Revisar pedido" onBack={locked ? undefined : () => setReview(false)} />
+          <OrderHeader title="Revisar pré-venda" onBack={locked ? undefined : () => setReview(false)} />
           <ScrollView contentContainerStyle={styles.content}>
             <View style={styles.reviewCard}>
               <Text variant="caption" color="textMuted">Cliente</Text>
@@ -165,9 +167,10 @@ export function NewSaleScreen() {
               <Text variant="caption" color="textMuted">Total</Text>
               <Text variant="total" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.65}>{total}</Text>
             </View>
-            <Button label="Enviar pedido" icon="checkmark" onPress={send} loading={phase.name === 'sending'} disabled={!canSend(draft)} />
+            <Button label="Enviar pré-venda" icon="checkmark" onPress={send} loading={phase.name === 'sending'} disabled={!canSend(draft)} />
           </OrderFooter>
         </SafeAreaView>
+        </SafeAreaProvider>
       </Modal>
     </SafeAreaView>
   );

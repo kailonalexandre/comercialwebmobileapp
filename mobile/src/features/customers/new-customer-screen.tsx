@@ -26,17 +26,15 @@ const KINDS: { key: PersonKind; label: string }[] = [
 
 const REASON: Record<string, string> = { document: 'mesmo CPF/CNPJ', phone: 'mesmo telefone', email: 'mesmo e-mail' };
 
-// O cadastro pela pré-venda pede documento e CEP. A lista de clientes ainda aceita o cadastro rápido.
+// Cadastro rápido em todo lugar: só nome e telefone/WhatsApp são obrigatórios (o ComercialWeb exige um contato).
 export function NewCustomerScreen() {
   const styles = useStyles();
   const { mode } = useLocalSearchParams<{ mode?: string }>();
   const target = useTargetDraft(mode);
   const inOrder = mode === 'presale' || mode === 'pdv' || mode === 'conditional';
-  const fullForm = mode === 'presale';
   const [input, setInput] = useState<QuickCustomerInput>(() => ({ ...emptyInput(), personKind: 'company' }));
   const company = input.personKind === 'company';
   const scroller = useRef<ScrollView>(null);
-  const addressTop = useRef(0);
   const [lookingUp, setLookingUp] = useState(false);
   const currentDocument = useRef('');
   const [errors, setErrors] = useState<QuickErrors>({});
@@ -51,14 +49,14 @@ export function NewCustomerScreen() {
     setMatches(null);
   };
 
-  // CEP completo preenche o endereço (só campos ainda vazios).
+  // CEP completo preenche o endereço. Outro CEP é outro endereço: troca rua, bairro, cidade e UF pelos do CEP novo.
   const zip = digits(input.zip);
   useEffect(() => {
     if (zip.length !== 8) return;
     let active = true;
     void lookupPostalCode(zip).then((a) => {
       if (!active || !a) return;
-      setInput((p) => ({ ...p, street: p.street || a.street || '', district: p.district || a.district || '', city: p.city || a.city || '', state: p.state || a.state || '' }));
+      setInput((p) => ({ ...p, street: a.street || '', district: a.district || '', city: a.city || '', state: a.state || '' }));
     });
     return () => {
       active = false;
@@ -92,14 +90,11 @@ export function NewCustomerScreen() {
   const save = async () => {
     if (saving.current) return;
     const found = validateQuick(input);
-    if (fullForm && !doc) found.document = company ? 'Informe o CNPJ.' : 'Informe o CPF.';
-    if (fullForm && zip.length !== 8) found.zip = 'Informe o CEP com 8 dígitos.';
     if ((toRequest(input).notes?.length ?? 0) > 4000) found.notes = 'Reduza a observação e tente novamente.';
     setErrors(found);
     if (Object.keys(found).length > 0) {
       Keyboard.dismiss();
       if (found.notes) scroller.current?.scrollToEnd();
-      else if (found.zip && Object.keys(found).length === 1) scroller.current?.scrollTo({ y: addressTop.current });
       else scroller.current?.scrollTo({ y: 0 });
       return;
     }
@@ -142,7 +137,7 @@ export function NewCustomerScreen() {
         <Segmented options={KINDS} selected={input.personKind} onSelect={(kind) => { if (input.personKind !== kind) set('personKind', kind); }} />
         <View style={styles.card}>
           <Text variant="heading">Dados</Text>
-          <TextField label={`${company ? 'CNPJ' : 'CPF'}${fullForm ? ' *' : ''}`}
+          <TextField label={company ? 'CNPJ' : 'CPF'}
             placeholder={company ? '00.000.000/0000-00' : '000.000.000-00'}
             value={input.document} onChangeText={(v) => set('document', maskDocument(v, input.personKind))} error={errors.document} keyboardType="number-pad" />
           {company && <Button label="Preencher pelo CNPJ" icon="search-outline" variant="secondary" loading={lookingUp} onPress={() => void fillCompany()} />}
@@ -159,9 +154,9 @@ export function NewCustomerScreen() {
           <TextField label="E-mail" value={input.email} onChangeText={(v) => set('email', v)} error={errors.email} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} textContentType="emailAddress" maxLength={255} />
         </View>
 
-        <View style={styles.card} onLayout={(e) => { addressTop.current = e.nativeEvent.layout.y; }}>
+        <View style={styles.card}>
           <Text variant="heading">Endereço</Text>
-          <TextField label={fullForm ? 'CEP *' : 'CEP'} placeholder="00000-000" value={input.zip} onChangeText={(v) => set('zip', maskZip(v))} error={errors.zip} keyboardType="number-pad" />
+          <TextField label="CEP" placeholder="00000-000" value={input.zip} onChangeText={(v) => set('zip', maskZip(v))} error={errors.zip} keyboardType="number-pad" />
           <TextField label="Logradouro" value={input.street} onChangeText={(v) => set('street', v)} autoCapitalize="words" maxLength={200} />
           <View style={styles.pair}>
             <View style={styles.small}><TextField label="Número" value={input.number} onChangeText={(v) => set('number', v)} maxLength={200} /></View>
@@ -188,7 +183,7 @@ export function NewCustomerScreen() {
               </Pressable>
             ))}
             {sameDocument ? (
-              <Text variant="caption" color="textMuted">Esse CPF/CNPJ já está cadastrado. {fullForm ? 'Volte para escolher o cliente existente.' : 'Abra o cliente acima para verificar os dados.'}</Text>
+              <Text variant="caption" color="textMuted">Esse CPF/CNPJ já está cadastrado. {inOrder ? 'Volte para escolher o cliente existente.' : 'Abra o cliente acima para verificar os dados.'}</Text>
             ) : (
               <Button label="Salvar mesmo assim" variant="outline" loading={busy} onPress={() => { saving.current = true; setBusy(true); void enqueueAndLeave().finally(() => { saving.current = false; setBusy(false); }); }} />
             )}

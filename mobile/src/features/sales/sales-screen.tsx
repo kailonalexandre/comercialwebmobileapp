@@ -62,6 +62,7 @@ export function SalesScreen() {
     const next = FILTERS.find((f) => f.key === status);
     if (next) setFilter(next.key);
   }
+  const conditional = filter === 'condicional_aberto';
   const fetchPage = useCallback((page: number, search: string) => fetchSales(page, search, filter), [filter]);
 
   return (
@@ -78,7 +79,15 @@ export function SalesScreen() {
       header={<PendingSales />}
       filters={<ChipRow options={FILTERS} selected={filter} onSelect={setFilter} />}
       action={
-        profile?.permissions.includes('sales.create') ? (
+        // Na lista de condicionais o atalho abre um condicional novo; nas outras, uma pré-venda.
+        conditional ? (profile?.permissions.includes('sales.access') ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Novo condicional" onPress={() => router.push('/novo-condicional')} style={styles.newButton}>
+            <Icon name="add" size={18} color={colors.primary} />
+            <Text variant="label" color="primary">
+              Condicional
+            </Text>
+          </Pressable>
+        ) : undefined) : profile?.permissions.includes('sales.create') ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Nova pré-venda" onPress={() => router.push('/nova-venda')} style={styles.newButton}>
             <Icon name="add" size={18} color={colors.primary} />
             <Text variant="label" color="primary">
