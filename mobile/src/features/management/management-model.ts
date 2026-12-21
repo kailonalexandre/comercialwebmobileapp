@@ -51,7 +51,12 @@ export type SalesReport = {
   byMethod: { method: string; count: number; totalCents: number }[];
 };
 
-const METHODS: Record<string, string> = { cash: 'Dinheiro', pix_transfer: 'Pix', debit_card: 'Cartão de débito', credit_card: 'Cartão de crédito', store_credit: 'Crédito', crediario: 'Crediário', boleto: 'Boleto', check: 'Cheque' };
+// Mesmos nomes do ComercialWeb (PdvReceiptTypeCode::label). `pix` é o apelido antigo de pix_transfer.
+const METHODS: Record<string, string> = {
+  cash: 'Dinheiro', pix_transfer: 'Pix', pix: 'Pix', pix_dynamic: 'Pix integrado', debit_card: 'Cartão de débito', credit_card: 'Cartão de crédito',
+  check: 'Cheque', wallet: 'Carteira', voucher: 'Vale/Ticket', boleto: 'Boleto', duplicate: 'Duplicata', store_credit: 'Crediário',
+  promissory_note: 'Promissória', credit: 'Crédito', exchange_voucher: 'Vale troca', cashback: 'Cashback', gift_card: 'Vale presente', bonus: 'Bonificação',
+};
 // Forma desconhecida (nova no servidor) aparece como veio.
 export const methodLabel = (m: string) => METHODS[m] ?? m;
 

@@ -21,6 +21,8 @@ describe('management-model', () => {
   });
   it('forma de pagamento desconhecida aparece como veio', () => {
     expect(methodLabel('pix_transfer')).toBe('Pix');
+    expect(methodLabel('store_credit')).toBe('Crediário');
+    expect(methodLabel('duplicate')).toBe('Duplicata');
     expect(methodLabel('nova_forma')).toBe('nova_forma');
   });
 });

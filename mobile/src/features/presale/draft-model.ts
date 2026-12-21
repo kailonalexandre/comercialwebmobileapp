@@ -144,6 +144,11 @@ export const canSend = (draft: Draft) =>
 
 export const MAX_PAYMENTS = 8;
 
+// Formas a prazo: o ComercialWeb só aceita com cliente identificado (o Consumidor Final ele recusa no envio, com mensagem).
+// Cliente cadastrado sem conexão vale: a venda só sai da fila depois que o cadastro sincroniza.
+const NEEDS_CUSTOMER = new Set(['boleto', 'check', 'duplicate', 'promissory_note', 'wallet', 'store_credit']);
+export const needsCustomer = (method: string) => NEEDS_CUSTOMER.has(method);
+
 // Uma linha por forma: receber de novo na mesma forma soma no valor.
 export function addPayment(payments: PaymentLine[], line: PaymentLine): PaymentLine[] {
   if (line.amountCents <= 0) return payments;
