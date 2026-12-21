@@ -17,6 +17,7 @@ type Props = {
 };
 
 const show = (q: number) => String(q).replace('.', ',');
+const quantityText = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 // [−] [9] [+]. Cada valor válido vale na hora; texto inválido volta ao último valor bom ao sair do campo.
 export function QuantityStepper({ name, value, onChange, integer, disabled, focusSignal }: Props) {
@@ -97,6 +98,25 @@ export function QuantityStepper({ name, value, onChange, integer, disabled, focu
   );
 }
 
+// Número do meio do [−] [n] [+] da busca: toque e digite. Vazio ou 0 tira do carrinho; texto inválido volta ao valor ao sair.
+export function QuantityInput({ name, value, integer, disabled, onChange }: { name: string; value: number; integer: boolean; disabled: boolean; onChange: (q: number) => void }) {
+  const styles = useStyles();
+  const [text, setText] = useState<string | null>(null); // null = mostra o valor do carrinho
+  const shown = text ?? quantityText.format(value);
+  function change(next: string) {
+    setText(next);
+    const trimmed = next.trim();
+    if (trimmed === '' || /^0+([,.]0*)?$/.test(trimmed)) return onChange(0);
+    const q = parseQuantity(trimmed);
+    if (q !== null && (!integer || Number.isInteger(q))) onChange(q);
+  }
+  return (
+    <TextInput value={shown} onChangeText={change} onFocus={() => setText(value > 0 ? String(value).replace('.', ',') : '')} onBlur={() => setText(null)}
+      selectTextOnFocus keyboardType={integer ? 'number-pad' : 'decimal-pad'} editable={!disabled} maxFontSizeMultiplier={maxFontScale}
+      accessibilityLabel={`Quantidade de ${name}`} style={styles.inline} />
+  );
+}
+
 const useStyles = makeStyles((colors) => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   button: {
@@ -122,4 +142,5 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: spacing.xs,
   },
   focused: { borderColor: colors.primary },
+  inline: { ...typography.label, flex: 1, minWidth: 0, height: touchTarget, padding: 0, textAlign: 'center', color: colors.text },
 }));

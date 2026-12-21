@@ -10,8 +10,8 @@ import { layout, radius, spacing } from '@/shared/theme/tokens';
 
 const destinations: { key: string; title: string; icon: IconName; href: Href; permission?: string }[] = [
   { key: 'home', title: 'Início', icon: 'home-outline', href: '/' },
-  { key: 'sales', title: 'Pedidos', icon: 'receipt-outline', href: '/vendas', permission: 'sales.view' },
-  { key: 'order', title: 'Novo pedido', icon: 'add', href: '/nova-venda', permission: 'sales.create' },
+  { key: 'sales', title: 'Vendas', icon: 'receipt-outline', href: '/vendas', permission: 'sales.view' },
+  { key: 'order', title: 'Pré-venda', icon: 'add', href: '/nova-venda', permission: 'sales.create' },
   { key: 'customers', title: 'Clientes', icon: 'people-outline', href: '/clientes', permission: 'people.view' },
   { key: 'products', title: 'Produtos', icon: 'pricetag-outline', href: '/produtos', permission: 'products.view' },
 ];

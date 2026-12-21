@@ -23,7 +23,7 @@ const mockSubmit = jest.fn();
 jest.mock('@/features/sales/sale-queue', () => ({ submitSale: (...args: unknown[]) => mockSubmit(...args) }));
 
 const camiseta = { productId: 1, name: 'Camiseta', unitPriceCents: 5_000 };
-const methods = [{ code: 'cash', name: 'Dinheiro' }, { code: 'pix_transfer', name: 'Pix' }];
+const methods = [{ code: 'cash', name: 'Dinheiro' }, { code: 'pix_transfer', name: 'Pix' }, { code: 'duplicate', name: 'Duplicata' }];
 
 function store(draft: Partial<Draft>, phase: DraftValue['phase'] = { name: 'editing' }): DraftValue & { setDraft: jest.Mock; send: jest.Mock } {
   return {
@@ -62,6 +62,25 @@ test('“Restante” completa na forma escolhida e libera a confirmação', asyn
   await fireEvent.press(screen.getByLabelText(/^Restante/));
   const change = s.setDraft.mock.calls[0]![0] as (d: Draft) => Draft;
   expect(change(s.draft).payments).toEqual([{ method: 'pix_transfer', label: 'Pix', amountCents: 10_000 }]);
+});
+
+test('forma a prazo sem cliente: avisa e não deixa receber nem confirmar; com cliente, recebe', async () => {
+  const s = store({ payments: [] });
+  await sheet(s);
+  await fireEvent.press(screen.getByText('Duplicata'));
+  expect(screen.getByText(/exige cliente identificado/)).toBeTruthy();
+  expect(screen.getByLabelText(/^Restante/)).toBeDisabled();
+
+  // Cliente removido depois de lançar a duplicata: não confirma.
+  await sheet(store({ payments: [{ method: 'duplicate', label: 'Duplicata', amountCents: 10_000 }] }));
+  expect(screen.getAllByLabelText('Confirmar recebimento').at(-1)).toBeDisabled();
+
+  const withCustomer = store({ customer: { id: 7, name: 'Ana' }, payments: [] });
+  await sheet(withCustomer);
+  await fireEvent.press(screen.getAllByText('Duplicata').at(-1)!);
+  await fireEvent.press(screen.getAllByLabelText(/^Restante/).at(-1)!);
+  const change = withCustomer.setDraft.mock.calls[0]![0] as (d: Draft) => Draft;
+  expect(change(withCustomer.draft).payments).toEqual([{ method: 'duplicate', label: 'Duplicata', amountCents: 10_000 }]);
 });
 
 test('pago: confirmar envia; durante o envio não fecha nem envia de novo', async () => {

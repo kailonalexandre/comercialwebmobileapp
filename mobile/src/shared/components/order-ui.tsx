@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Keyboard, LayoutAnimation, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/shared/components/icon';
@@ -28,11 +28,33 @@ export function OrderHeader({ title, subtitle, onBack, action, centered }: {
   );
 }
 
+// iOS não redimensiona a tela com o teclado: sem isto o rodapé fica atrás dele (e aparece pelo teclado translúcido).
+// Subir o rodapé pela altura do teclado também encolhe a rolagem acima, então o campo focado continua à vista.
+// O Android já redimensiona a janela sozinho.
+function useIosKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    const update = (h: number, duration: number) => {
+      LayoutAnimation.configureNext(LayoutAnimation.create(duration || 250, LayoutAnimation.Types.keyboard, LayoutAnimation.Properties.opacity));
+      setHeight(h);
+    };
+    const show = Keyboard.addListener('keyboardWillShow', (e) => update(e.endCoordinates.height, e.duration));
+    const hide = Keyboard.addListener('keyboardWillHide', (e) => update(0, e.duration));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return height;
+}
+
 export function OrderFooter({ children }: { children: ReactNode }) {
   const styles = useStyles();
   const { bottom } = useSafeAreaInsets();
+  const keyboard = useIosKeyboardHeight();
   return (
-    <View style={[styles.footer, { paddingBottom: spacing.lg + bottom }]}>
+    <View style={[styles.footer, { paddingBottom: spacing.lg + Math.max(bottom, keyboard) }]}>
       <View style={styles.footerContent}>{children}</View>
     </View>
   );
